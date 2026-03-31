@@ -8,9 +8,12 @@ public class ModRequestVote
 
     public int ModRequestId { get; set; }
 
-    [Required]
     [StringLength(100)]
-    public string Username { get; set; } = string.Empty;
+    public string? Username { get; set; }
+
+    [Required]
+    [StringLength(45)]
+    public string IpAddress { get; set; } = string.Empty;
 
     public DateTime VotedAt { get; set; } = DateTime.UtcNow;
 

@@ -12,7 +12,7 @@ public partial class ModRequestService : IModRequestService
     private readonly HttpClient _httpClient;
     private readonly ILogger<ModRequestService> _logger;
     private readonly IRulesService _rulesService;
-    private const int DailyRequestLimit = 5;
+    private const int RoundRequestLimit = 2;
     private const string VoteResetConfigKey = "ModRequests_LastVoteReset";
 
     public ModRequestService(
@@ -83,33 +83,33 @@ public partial class ModRequestService : IModRequestService
         }
     }
 
-    public async Task<int> GetUserRequestCountTodayAsync(string username)
+    public async Task<int> GetIpRequestCountThisRoundAsync(string ipAddress)
     {
         try
         {
-            var today = DateTime.UtcNow.Date;
+            var roundStart = await GetLastVoteResetDateAsync() ?? DateTime.MinValue;
             return await _context.ModRequestLogs
-                .CountAsync(l => l.Username == username && l.RequestedAt.Date == today);
+                .CountAsync(l => l.IpAddress == ipAddress && l.RequestedAt >= roundStart);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error getting request count for user: {Username}", username);
+            _logger.LogError(ex, "Error getting request count for IP: {IpAddress}", ipAddress);
             return 0;
         }
     }
 
-    public async Task<bool> CanUserRequestTodayAsync(string username)
+    public async Task<bool> CanIpRequestThisRoundAsync(string ipAddress)
     {
-        var count = await GetUserRequestCountTodayAsync(username);
-        return count < DailyRequestLimit;
+        var count = await GetIpRequestCountThisRoundAsync(ipAddress);
+        return count < RoundRequestLimit;
     }
 
-    public async Task<(ModRequest Request, bool IsNew)> CreateOrIncrementRequestAsync(string modUrl, string requestedBy)
+    public async Task<(ModRequest Request, bool IsNew)> CreateOrIncrementRequestAsync(string modUrl, string ipAddress)
     {
-        // Validate daily limit
-        if (!await CanUserRequestTodayAsync(requestedBy))
+        // Validate round limit by IP
+        if (!await CanIpRequestThisRoundAsync(ipAddress))
         {
-            throw new InvalidOperationException("Daily request limit reached");
+            throw new InvalidOperationException("Request limit reached for this voting round");
         }
 
         // Extract mod name from URL
@@ -132,13 +132,13 @@ public partial class ModRequestService : IModRequestService
             // Log this request
             _context.ModRequestLogs.Add(new ModRequestLog
             {
-                Username = requestedBy,
+                IpAddress = ipAddress,
                 ModRequestId = existingRequest.Id,
                 RequestedAt = DateTime.UtcNow
             });
 
             await _context.SaveChangesAsync();
-            _logger.LogInformation("Mod request incremented for {ModName} by {User}", modName, requestedBy);
+            _logger.LogInformation("Mod request incremented for {ModName} by IP {IpAddress}", modName, ipAddress);
 
             return (existingRequest, false);
         }
@@ -161,7 +161,7 @@ public partial class ModRequestService : IModRequestService
             Summary = metadata.Summary,
             Category = metadata.Category,
             DownloadsCount = metadata.DownloadsCount,
-            RequestedBy = requestedBy,
+            RequestedBy = "anonymous",
             RequestCount = 1,
             Status = ModRequestStatus.Pending,
             CreatedDate = DateTime.UtcNow
@@ -173,13 +173,13 @@ public partial class ModRequestService : IModRequestService
         // Log this request
         _context.ModRequestLogs.Add(new ModRequestLog
         {
-            Username = requestedBy,
+            IpAddress = ipAddress,
             ModRequestId = newRequest.Id,
             RequestedAt = DateTime.UtcNow
         });
 
         await _context.SaveChangesAsync();
-        _logger.LogInformation("New mod request created for {ModName} by {User}", modName, requestedBy);
+        _logger.LogInformation("New mod request created for {ModName} by IP {IpAddress}", modName, ipAddress);
 
         return (newRequest, true);
     }
@@ -234,19 +234,19 @@ public partial class ModRequestService : IModRequestService
         }
     }
 
-    public async Task<bool> ToggleVoteAsync(int modRequestId, string username)
+    public async Task<bool> ToggleVoteAsync(int modRequestId, string ipAddress)
     {
         try
         {
             var existingVote = await _context.ModRequestVotes
-                .FirstOrDefaultAsync(v => v.ModRequestId == modRequestId && v.Username == username);
+                .FirstOrDefaultAsync(v => v.ModRequestId == modRequestId && v.IpAddress == ipAddress);
 
             if (existingVote != null)
             {
                 // Remove vote
                 _context.ModRequestVotes.Remove(existingVote);
                 await _context.SaveChangesAsync();
-                _logger.LogInformation("Vote removed for mod {ModId} by {User}", modRequestId, username);
+                _logger.LogInformation("Vote removed for mod {ModId} by IP {IpAddress}", modRequestId, ipAddress);
                 return false; // Now not voted
             }
             else
@@ -255,31 +255,31 @@ public partial class ModRequestService : IModRequestService
                 _context.ModRequestVotes.Add(new ModRequestVote
                 {
                     ModRequestId = modRequestId,
-                    Username = username,
+                    IpAddress = ipAddress,
                     VotedAt = DateTime.UtcNow
                 });
                 await _context.SaveChangesAsync();
-                _logger.LogInformation("Vote added for mod {ModId} by {User}", modRequestId, username);
+                _logger.LogInformation("Vote added for mod {ModId} by IP {IpAddress}", modRequestId, ipAddress);
                 return true; // Now voted
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error toggling vote for mod {ModId} by {User}", modRequestId, username);
+            _logger.LogError(ex, "Error toggling vote for mod {ModId} by IP {IpAddress}", modRequestId, ipAddress);
             throw;
         }
     }
 
-    public async Task<bool> HasUserVotedAsync(int modRequestId, string username)
+    public async Task<bool> HasUserVotedAsync(int modRequestId, string ipAddress)
     {
         try
         {
             return await _context.ModRequestVotes
-                .AnyAsync(v => v.ModRequestId == modRequestId && v.Username == username);
+                .AnyAsync(v => v.ModRequestId == modRequestId && v.IpAddress == ipAddress);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error checking vote status for mod {ModId} by {User}", modRequestId, username);
+            _logger.LogError(ex, "Error checking vote status for mod {ModId} by IP {IpAddress}", modRequestId, ipAddress);
             return false;
         }
     }
