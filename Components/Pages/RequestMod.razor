@@ -1,11 +1,8 @@
 @page "/request-mod"
 @using Madtorio.Services
 @using Madtorio.Data.Models
-@using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.Authorization
-@attribute [Authorize]
 @inject IModRequestService ModRequestService
-@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IHttpContextAccessor HttpContextAccessor
 @inject NavigationManager NavigationManager
 @rendermode InteractiveServer
 
@@ -26,8 +23,8 @@ else if (!canRequest)
     <div class="card">
         <div class="card-body text-center">
             <div class="alert alert-warning">
-                <h3>Daily Limit Reached</h3>
-                <p>You have already made 5 mod requests today. Please try again tomorrow.</p>
+                <h3>Limit Reached</h3>
+                <p>You have already made 2 mod requests this voting round. Please wait for the next round.</p>
             </div>
             <a href="/mod-requests" class="btn">Back to Mod Requests</a>
         </div>
@@ -39,7 +36,7 @@ else
         <div class="col-12">
             <div class="card">
                 <div class="card-body">
-                    <p>You have <strong>@remainingRequests/5</strong> requests remaining today.</p>
+                    <p>You have <strong>@remainingRequests/2</strong> requests remaining this voting round.</p>
                 </div>
             </div>
         </div>
@@ -167,22 +164,18 @@ else
     private bool isLoading;
     private bool isCheckingLimit = true;
     private bool canRequest;
-    private int remainingRequests = 5;
+    private int remainingRequests = 2;
     private string? errorMessage;
     private string? successMessage;
-    private string? currentUsername;
+    private string? clientIpAddress;
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        currentUsername = authState.User.Identity?.Name;
+        clientIpAddress = HttpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown";
 
-        if (!string.IsNullOrEmpty(currentUsername))
-        {
-            canRequest = await ModRequestService.CanUserRequestTodayAsync(currentUsername);
-            var requestCount = await ModRequestService.GetUserRequestCountTodayAsync(currentUsername);
-            remainingRequests = 5 - requestCount;
-        }
+        canRequest = await ModRequestService.CanIpRequestThisRoundAsync(clientIpAddress);
+        var requestCount = await ModRequestService.GetIpRequestCountThisRoundAsync(clientIpAddress);
+        remainingRequests = 2 - requestCount;
 
         isCheckingLimit = false;
     }
@@ -235,7 +228,7 @@ else
 
     private async Task SubmitRequest()
     {
-        if (string.IsNullOrEmpty(currentUsername)) return;
+        if (string.IsNullOrEmpty(clientIpAddress)) return;
 
         errorMessage = null;
         successMessage = null;
@@ -243,7 +236,7 @@ else
 
         try
         {
-            var (request, isNew) = await ModRequestService.CreateOrIncrementRequestAsync(modUrl, currentUsername);
+            var (request, isNew) = await ModRequestService.CreateOrIncrementRequestAsync(modUrl, clientIpAddress);
 
             if (isNew)
             {
@@ -255,8 +248,8 @@ else
             }
 
             // Update remaining requests
-            var requestCount = await ModRequestService.GetUserRequestCountTodayAsync(currentUsername);
-            remainingRequests = 5 - requestCount;
+            var requestCount = await ModRequestService.GetIpRequestCountThisRoundAsync(clientIpAddress);
+            remainingRequests = 2 - requestCount;
             canRequest = remainingRequests > 0;
 
             // Redirect after a short delay

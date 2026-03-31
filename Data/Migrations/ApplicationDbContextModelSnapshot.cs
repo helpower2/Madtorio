@@ -179,6 +179,11 @@ namespace Madtorio.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ModRequestId")
                         .HasColumnType("INTEGER");
 
@@ -186,7 +191,6 @@ namespace Madtorio.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Username")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
@@ -203,11 +207,15 @@ namespace Madtorio.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ModRequestId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Username")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
@@ -216,7 +224,7 @@ namespace Madtorio.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ModRequestId", "Username")
+                    b.HasIndex("ModRequestId", "IpAddress")
                         .IsUnique();
 
                     b.ToTable("ModRequestVotes");
