@@ -9,16 +9,16 @@ public interface IModRequestService
     Task<ModRequest?> GetRequestByIdAsync(int id);
     Task<ModRequest?> GetRequestByModNameAsync(string modName);
 
-    // Request management with daily limit
-    Task<int> GetUserRequestCountTodayAsync(string username);
-    Task<bool> CanUserRequestTodayAsync(string username);
-    Task<(ModRequest Request, bool IsNew)> CreateOrIncrementRequestAsync(string modUrl, string requestedBy);
+    // Request management with IP-based round limit
+    Task<int> GetIpRequestCountThisRoundAsync(string ipAddress);
+    Task<bool> CanIpRequestThisRoundAsync(string ipAddress);
+    Task<(ModRequest Request, bool IsNew)> CreateOrIncrementRequestAsync(string modUrl, string ipAddress);
     Task<bool> UpdateStatusAsync(int id, ModRequestStatus status);
     Task<bool> DeleteRequestAsync(int id);
 
-    // Voting
-    Task<bool> ToggleVoteAsync(int modRequestId, string username);
-    Task<bool> HasUserVotedAsync(int modRequestId, string username);
+    // Voting (IP-based)
+    Task<bool> ToggleVoteAsync(int modRequestId, string ipAddress);
+    Task<bool> HasUserVotedAsync(int modRequestId, string ipAddress);
     Task<int> GetVoteCountAsync(int modRequestId);
 
     // Vote reset (admin)

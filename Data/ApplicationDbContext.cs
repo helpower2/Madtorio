@@ -46,9 +46,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .HasForeignKey(v => v.ModRequestId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Unique constraint: one vote per user per mod
+        // Unique constraint: one vote per IP per mod
         modelBuilder.Entity<ModRequestVote>()
-            .HasIndex(v => new { v.ModRequestId, v.Username })
+            .HasIndex(v => new { v.ModRequestId, v.IpAddress })
             .IsUnique();
 
         // ModRequestLog-ModRequest relationship
